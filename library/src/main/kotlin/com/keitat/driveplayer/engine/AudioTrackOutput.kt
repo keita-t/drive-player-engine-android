@@ -16,12 +16,8 @@ import kotlin.time.Duration.Companion.seconds
 
 private const val CHANNELS = 2
 private const val FRAME_BYTES = CHANNELS * Float.SIZE_BYTES
-private const val NANOS_PER_SECOND = 1_000_000_000L
 
-/** How long a stream is at most given small parts after it began, while the device does not say when its sound is heard. */
-private const val SETTLING_NANOS = NANOS_PER_SECOND
-
-/** How many small parts make a whole one. */
+/** How many small parts make a whole one. A stream is given small ones until its clock has settled. */
 private const val SMALL_PARTS = 10
 
 /**
@@ -36,7 +32,7 @@ private const val SMALL_PARTS = 10
  *   ([AudioManager.generateAudioSessionId] makes one). By default the system picks one, and another after every seek.
  * @param sampleRate the rate of the stream. By default that of the device, so that nobody converts after the engine.
  * @param buffer how much sound the track holds. It is refilled twice per length of it. What follows an item can no longer
- *   be changed within this time of the item's end.
+ *   be changed from about one and a half times this before the item's end.
  */
 class AudioTrackOutput(
     private val attributes: AudioAttributes = MUSIC,
@@ -53,7 +49,7 @@ class AudioTrackOutput(
         .setSampleRate(sampleRate)
         .build()
 
-    /** What the track holds, and how much it is given at a time. */
+    /** What the track holds, and twice how much it is given at a time. */
     private val bufferFrames: Int
         get() {
             val least = AudioTrack.getMinBufferSize(sampleRate, format.channelMask, format.encoding) / FRAME_BYTES
@@ -107,7 +103,8 @@ private class AudioTrackStream(
     // The thread's own while it is not idle, and everyone else's while it is.
     private var track = newTrack()
     private val part: ByteBuffer = ByteBuffer.allocateDirect(partFrames * FRAME_BYTES).order(ByteOrder.nativeOrder())
-    private var clock = TrackClock(track, latency)
+    private var clock = TrackClock(track.sampleRate, latency)
+    private val timestamp = AudioTimestamp()
 
     private val thread = Thread(::feed, "engine-output").apply {
         part.limit(0)
@@ -115,7 +112,7 @@ private class AudioTrackStream(
     }
 
     override fun start() {
-        clock.started()
+        clock.started(System.nanoTime(), from = if (track.getTimestamp(timestamp)) timestamp.framePosition else 0)
         track.play()
         lock.withLock {
             running = true
@@ -137,7 +134,7 @@ private class AudioTrackStream(
     override fun flush() {
         track.release()
         track = newTrack()
-        clock = TrackClock(track, latency)
+        clock = TrackClock(track.sampleRate, latency)
         part.limit(0)
     }
 
@@ -158,9 +155,11 @@ private class AudioTrackStream(
             if (!part.hasRemaining()) {
                 // Each part is also a chance to say better when the sound is heard, which the device knows only a moment after
                 // it began.
-                val heardAt = clock.heardAtNanos()
-                val frames = if (clock.isSettled) partFrames else partFrames / SMALL_PARTS
-                sound.fill(part, 0, frames, heardAt)
+                val now = System.nanoTime()
+                val head = track.playbackHeadPosition
+                if (track.getTimestamp(timestamp)) clock.stated(timestamp.framePosition, timestamp.nanoTime, now, head)
+                val frames = if (clock.isSettled(now)) partFrames else partFrames / SMALL_PARTS
+                sound.fill(part, 0, frames, clock.heardAt(now, head))
                 part.position(0).limit(frames * FRAME_BYTES)
             }
             // Advances the buffer by what it took, which is less than everything when the track is paused meanwhile.
@@ -184,57 +183,5 @@ private class AudioTrackStream(
         idle = closed
         changed.signalAll()
         !closed
-    }
-}
-
-/**
- * How long sound takes from the track to the speaker, as the device last stated it. It belongs to the device and the route
- * and not to a track, so it is known from the second track on. Until the first time it is what it usually is with a large
- * buffer. A guess that is too long only holds the position for a moment; one that is too short would announce sound that
- * nobody hears yet.
- */
-private class MeasuredLatency {
-    @Volatile var nanos = 150 * NANOS_PER_SECOND / 1_000
-}
-
-/** Says when what is written to a [track] next will be heard. */
-private class TrackClock(private val track: AudioTrack, private val latency: MeasuredLatency) {
-
-    /** Frames written so far. */
-    var written = 0L
-
-    private val timestamp = AudioTimestamp()
-
-    /** Timestamps from before this are of no use: time went on since, and the frames did not. */
-    private var startedAt = Long.MAX_VALUE
-
-    private var isStated = false
-
-    /** Whether the device has said when its sound is heard since the track started, or is not going to. */
-    val isSettled: Boolean get() = isStated || System.nanoTime() - startedAt > SETTLING_NANOS
-
-    fun started() {
-        startedAt = System.nanoTime()
-        isStated = false
-    }
-
-    /**
-     * From the time the device says it played some frame at. For the first moments after a start it says nothing, and then it
-     * is the time the system will have taken everything from the track, and the latency from there.
-     */
-    fun heardAtNanos(): Long {
-        val now = System.nanoTime()
-        // A 32-bit counter, which wraps around after a day.
-        val ahead = (written - track.playbackHeadPosition) and 0xffff_ffffL
-        val taken = now + ahead * NANOS_PER_SECOND / track.sampleRate
-        if (track.getTimestamp(timestamp) && timestamp.nanoTime >= startedAt) {
-            val stated = timestamp.nanoTime + (written - timestamp.framePosition) * NANOS_PER_SECOND / track.sampleRate
-            // Some devices state nonsense now and then, and no device is that far behind.
-            if (stated - taken in 0..NANOS_PER_SECOND) {
-                latency.nanos = stated - taken
-                isStated = true
-            }
-        }
-        return taken + latency.nanos
     }
 }

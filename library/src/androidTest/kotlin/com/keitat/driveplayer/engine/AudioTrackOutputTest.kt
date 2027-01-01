@@ -1,5 +1,6 @@
 package com.keitat.driveplayer.engine
 
+import android.net.Uri
 import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -28,20 +29,36 @@ class AudioTrackOutputTest {
     fun anItemIsAnnouncedWhenItIsHeardAndOverWhenItWasHeard() {
         engine.load(fixture("wav-a.wav"))
         await<EngineEvent.Started>()
-        val begun = System.nanoTime()
+        val announced = System.nanoTime()
+        val begun = heardSince()
         awaitPhase(Phase.ENDED)
-        assertNear(680.milliseconds, (System.nanoTime() - begun).nanoseconds, within = 60.milliseconds)
+        assertNear(680.milliseconds, (System.nanoTime() - begun).nanoseconds, within = 40.milliseconds)
+
+        // The device says only later when the first sound was heard. Until then a guess has to do, which is rather too late
+        // than too early.
+        val late = (announced - begun).nanoseconds
+        assertTrue("announced $late after it was heard", late in (-20).milliseconds..100.milliseconds)
     }
 
     @Test
     fun itemsFollowEachOtherAndTakeAsLongAsTheyAre() {
         val first = engine.load(fixture("flac-a.flac"))
-        await<EngineEvent.Started>()
-        val begun = System.nanoTime()
         engine.setNext(first, fixture("flac-b.flac"))
+        await<EngineEvent.Started>()
+        val begun = heardSince()
         awaitPhase(Phase.ENDED)
-        val took = (System.nanoTime() - begun).nanoseconds
-        assertNear(1_184.milliseconds, took, within = 60.milliseconds)
+        assertNear(1_184.milliseconds, (System.nanoTime() - begun).nanoseconds, within = 40.milliseconds)
+    }
+
+    @Test
+    fun whatThePlatformOpensByItsUriIsPlayed() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        engine.load(ContentOrigin(context.contentResolver, Uri.fromFile(file("flac-a.flac"))))
+        assertEquals("flac", await<EngineEvent.Opened>().info.codec)
+        awaitPhase(Phase.ENDED)
+
+        engine.load(ContentOrigin(context.contentResolver, Uri.parse("content://nobody.has.this/1")))
+        assertEquals(EngineException.Reason.BYTES, await<EngineEvent.Failed>().error.reason)
     }
 
     @Test
@@ -72,13 +89,21 @@ class AudioTrackOutputTest {
         assertNear(680.milliseconds, engine.snapshot().position, 1.milliseconds)
     }
 
+    /** When the item that just began was heard, which is known exactly once the device has stated it. */
+    private fun heardSince(): Long {
+        SystemClock.sleep(450)
+        val now = engine.snapshot()
+        return now.takenAtNanos - now.position.inWholeNanoseconds
+    }
+
+    private fun fixture(name: String): ByteOrigin = FileOrigin(file(name))
+
     /** A file of the engine's test media, copied out of the test app. */
-    private fun fixture(name: String): ByteOrigin {
-        val context = InstrumentationRegistry.getInstrumentation().context
-        val target = InstrumentationRegistry.getInstrumentation().targetContext
-        val file = File(target.cacheDir, name)
-        context.assets.open(name).use { from -> file.outputStream().use(from::copyTo) }
-        return FileOrigin(file)
+    private fun file(name: String): File {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val file = File(instrumentation.targetContext.cacheDir, name)
+        instrumentation.context.assets.open(name).use { from -> file.outputStream().use(from::copyTo) }
+        return file
     }
 
     private inline fun <reified T : EngineEvent> await(): T {

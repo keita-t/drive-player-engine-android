@@ -40,6 +40,7 @@ engine.dir=../drive-player-engine
 
 | テスト | 保証すること |
 |---|---|
+| `library/src/test` の `TrackClockTest` | 端末が述べる時刻のうち、信じてよいものだけから、音が聞こえる時刻を求める |
 | `library/src/test` の `PlayerEngineTest` | 操作と通知が JNI を往復して正しく届く。アプリの例外が同じ object で戻る。不要になった入力が一度だけ取り消され、閉じられる |
 | `library/src/androidTest` の `AudioTrackOutputTest` | 実際の端末で、曲が長さどおりに始まり、続き、終わる。位置が実時間で進み、一時停止と seek が効く |
 
