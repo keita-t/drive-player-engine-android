@@ -126,13 +126,11 @@ Related: [出力](architecture/README.md#出力)
 
 ### 一つの端末でしか出力を確かめていない
 
-`AudioTrackOutput` は SH-02M（Android 11）の内蔵の出力で確かめた。`AudioTrack` の時刻の振る舞いは端末と出力先で異なりうる。
+`AudioTrackOutput` は SH-02M（Android 11）の内蔵の出力、有線イヤホン、Bluetooth と、それらの切り替えで確かめた。`AudioTrack` の時刻の振る舞いは端末と出力先で異なりうる。
 
 確認事項:
 
-- [ ] Android 12 以降の端末で `./build.sh device-test` が成功する
-- [ ] 再生中に Bluetooth やヘッドホンへ切り替えても、再生が続き、位置が音とそろう。音の飛びや繰り返しが気にならない。気になる場合の対応は
-  [エンジンの TODO](https://github.com/keita-t/drive-player-engine-core/blob/main/docs/TODO.md) にある
+- [ ] Android 12 以降の端末で `./build.sh device-test` が成功し、`./build.sh switch-test` で出力先を切り替えても続けて鳴る
 - [ ] 画面を消した長時間の再生で、途切れない
 
 Status: 追跡中（2027-01-01）

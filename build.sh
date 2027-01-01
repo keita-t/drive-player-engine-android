@@ -6,6 +6,8 @@
 #   ./build.sh coverage     the same tests, and which lines of Kotlin and Rust they reach, into .local_build/coverage
 #   ./build.sh check        formatting, lints and documents; run it after test or aar
 #   ./build.sh device-test  the tests of the audio output, on the connected device (installs a test app, and plays sound)
+#   ./build.sh switch-test  plays a scale for a minute, for someone who switches the output meanwhile and listens; the
+#                           seconds, and the volume from 0 to 1, can follow
 #   ./build.sh engine       only fetches the engine's sources
 #
 # Needs Rust with the target aarch64-linux-android, a JDK (17 or later), and the Android SDK with its NDK (ANDROID_HOME, or
@@ -118,6 +120,18 @@ coverage() {
     "$tools/llvm-cov" export --format=lcov "$@" > "$out/rust.info"
 }
 
+# Shows what the test says while it runs: nobody can switch anything at the right time afterwards.
+switch_test() {
+    local arguments=-Pandroid.testInstrumentationRunnerArguments status=0 watching
+    "$ANDROID_HOME/platform-tools/adb" logcat -T 1 -v raw -s SwitchingByHand:I &
+    watching=$!
+    gradle --quiet :library:connectedDebugAndroidTest --rerun "$arguments.byHand=true" \
+        "$arguments.class=com.keitat.driveplayer.engine.SwitchingByHandTest" \
+        "$arguments.seconds=${1:-60}" "$arguments.volume=${2:-1}" || status=$?
+    kill "$watching"
+    return "$status"
+}
+
 check() {
     cargo fmt --manifest-path "$ROOT/native/Cargo.toml" --package drive-player-engine-jni --check
     cargo clippy --quiet --manifest-path "$ROOT/native/Cargo.toml" -- --deny warnings
@@ -133,5 +147,6 @@ case "${1:-}" in
     test) provide_engine; find_android; build_host; gradle :library:testDebugUnitTest ;;
     aar) provide_engine; build_android; gradle :library:publish; log "published into $WORK/repository" ;;
     device-test) provide_engine; build_android; gradle :library:connectedDebugAndroidTest ;;
-    *) sed -n '2,14s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; exit 2 ;;
+    switch-test) provide_engine; build_android; switch_test "${@:2}" ;;
+    *) sed -n '2,16s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; exit 2 ;;
 esac
