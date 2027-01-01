@@ -74,6 +74,27 @@ class AudioTrackOutputTest {
     }
 
     @Test
+    fun thePositionAdvancesAgainOnceTheSoundAfterASeekIsHeard() {
+        val playing = engine.load(fixture("wav-a.wav"))
+        await<EngineEvent.Started>()
+        SystemClock.sleep(200)
+        assertTrue(engine.seek(playing, 100.milliseconds))
+        val sought = System.nanoTime()
+        assertEquals(false, engine.snapshot().advancing)
+        while (!engine.snapshot().advancing) {
+            assertTrue("it does not go on", System.nanoTime() - sought < 1_000_000_000)
+            SystemClock.sleep(5)
+        }
+        val early = engine.snapshot()
+        SystemClock.sleep(100)
+        val late = engine.snapshot()
+        // When the sound began is a guess until the device states it, which may be between the two. The guess is too late by up
+        // to 60 ms on the device this was measured on, and the position then makes up for that.
+        assertNear(early.positionAt(late.takenAtNanos), late.position, 70.milliseconds)
+        awaitPhase(Phase.ENDED)
+    }
+
+    @Test
     fun aPauseHoldsThePositionAndASeekMovesIt() {
         val playing = engine.load(fixture("wav-a.wav"))
         await<EngineEvent.Started>()

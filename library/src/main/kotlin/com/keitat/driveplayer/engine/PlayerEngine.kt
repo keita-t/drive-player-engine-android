@@ -169,7 +169,8 @@ enum class Phase {
  *   [PlayerEngine.pause].
  * @property position the position in the media that was heard at that moment. After a seek it is the target until sound
  *   comes from there.
- * @property advancing whether the position moves on from here with real time ([positionAt]).
+ * @property advancing whether the position moves on from here with real time ([positionAt]): sound of the current playing is
+ *   being heard right now, and not only about to be.
  * @property buffered the position up to which the sound is ready to be heard, whatever happens to the bytes.
  * @property duration how long the media is, as far as is known.
  * @property takenAtNanos the moment, on [System.nanoTime].
@@ -186,7 +187,10 @@ data class Snapshot(
 ) {
     /**
      * The position at another moment, if nothing happens until then. With this a progress bar can be drawn for every frame
-     * of the display from one snapshot; a new one is needed only when the observer was told something.
+     * of the display from one snapshot, as long as it is [advancing] and the observer is not told anything.
+     *
+     * If it is not, although the playing is [Phase.READY] and to be heard, its sound is about to come: after a start, a
+     * seek, a pause or an interruption. No event tells when that is, so ask for another snapshot shortly.
      */
     fun positionAt(nanoTime: Long): Duration {
         if (!advancing) return position

@@ -64,8 +64,8 @@ class SoundSource internal constructor(private var address: Long, val spec: Stre
     }
 
     /**
-     * Says that the stream stopped working on its own. The engine closes it, opens a new one, and goes on from the last
-     * sound that was heard.
+     * Says that the stream stopped working on its own. The engine closes it, opens a new one, and goes on about where the
+     * listener was: a little of the sound may be skipped or come twice, at most as much as the stream had taken.
      */
     fun streamLost(): Unit = synchronized(this) { if (address != 0L) Native.streamLost(address) }
 

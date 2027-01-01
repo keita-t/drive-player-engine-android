@@ -131,7 +131,8 @@ Related: [出力](architecture/README.md#出力)
 確認事項:
 
 - [ ] Android 12 以降の端末で `./build.sh device-test` が成功する
-- [ ] 再生中に Bluetooth やヘッドホンへ切り替えても、再生が続き、位置が音とそろう
+- [ ] 再生中に Bluetooth やヘッドホンへ切り替えても、再生が続き、位置が音とそろう。音の飛びや繰り返しが気にならない。気になる場合の対応は
+  [エンジンの TODO](https://github.com/keita-t/drive-player-engine-core/blob/main/docs/TODO.md) にある
 - [ ] 画面を消した長時間の再生で、途切れない
 
 Status: 追跡中（2027-01-01）

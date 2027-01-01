@@ -13,7 +13,10 @@ fun interface EngineObserver {
  */
 sealed interface EngineEvent {
 
-    /** The media of a playing has been opened, the current one's or the next one's. */
+    /**
+     * The media of a playing has been opened, the current one's or the next one's. Once more when it had to be opened again:
+     * after a failure, and for the next one after a seek that came when its sound was being prepared already.
+     */
     data class Opened(val playing: PlayingId, val info: MediaInfo) : EngineEvent
 
     /** The first sound of a playing is being heard, and it is the current one now. Once per playing. */
@@ -26,7 +29,7 @@ sealed interface EngineEvent {
 
     /**
      * A playing cannot go on: the current one, after everything there was of it has been heard, or the one that was to come
-     * next, which then does not come.
+     * next, which then does not come. That is told as soon as it is known, so that something else can come instead.
      */
     data class Failed(val playing: PlayingId, val error: EngineException) : EngineEvent
 

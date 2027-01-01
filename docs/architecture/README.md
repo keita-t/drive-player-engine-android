@@ -65,7 +65,7 @@ Rust の object は Kotlin 側が address で持つ。`PlayerEngine` と `SoundS
 - **seek では `AudioTrack` を作り直す。** 中に残った古い音を確実に捨てるためである。
 - **イコライザーなどの effect** は、`sessionId` に渡した audio session に付ける。
 
-書き込みが失敗した場合は、エンジンに知らせて開き直す。
+書き込みが失敗した場合は、エンジンに知らせて開き直す。そのとき、音が少し飛ぶか、少し繰り返すことがある。
 
 ## 含まないもの
 
