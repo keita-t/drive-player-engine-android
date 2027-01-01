@@ -1,6 +1,7 @@
 # drive-player-engine-android
 
 [![Build](https://github.com/keita-t/drive-player-engine-android/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/keita-t/drive-player-engine-android/actions/workflows/build.yml?query=branch%3Amain)
+[![Coverage](https://codecov.io/github/keita-t/drive-player-engine-android/graph/badge.svg?branch=main)](https://app.codecov.io/github/keita-t/drive-player-engine-android)
 [![License](https://img.shields.io/github/license/keita-t/drive-player-engine-android)](LICENSE)
 
 音声再生エンジン [drive-player-engine](https://github.com/keita-t/drive-player-engine-core) を Android アプリから使うための結合層です。

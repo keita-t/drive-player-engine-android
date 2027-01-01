@@ -20,6 +20,10 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    buildTypes {
+        // For `build.sh coverage`. The AAR is the release build.
+        debug { enableUnitTestCoverage = true }
+    }
     sourceSets {
         getByName("main").jniLibs.directories += work.dir("jni/android").asFile.path
         getByName("androidTest").assets.directories += work.dir("engine/fixtures").asFile.path
@@ -40,6 +44,8 @@ tasks.withType<Test>().configureEach {
     systemProperty("java.library.path", host)
     systemProperty("fixtures", work.dir("engine/fixtures").asFile.path)
     environment("LD_LIBRARY_PATH", host)
+    // Where a native library that counts what is reached (`build.sh coverage`) writes that.
+    providers.environmentVariable("LLVM_PROFILE_FILE").orNull?.let { environment("LLVM_PROFILE_FILE", it) }
 }
 
 dependencies {

@@ -3,6 +3,7 @@
 #
 #   ./build.sh test         the tests of the Kotlin API, on this machine
 #   ./build.sh aar          the AAR, published into .local_build/repository
+#   ./build.sh coverage     the same tests, and which lines of Kotlin and Rust they reach, into .local_build/coverage
 #   ./build.sh check        formatting, lints and documents; run it after test or aar
 #   ./build.sh device-test  the tests of the audio output, on the connected device (installs a test app, and plays sound)
 #   ./build.sh engine       only fetches the engine's sources
@@ -61,7 +62,8 @@ build_host() {
     log "building the native library for $host"
     cargo build --quiet --manifest-path "$ROOT/native/Cargo.toml"
     rm -rf "$out" && mkdir -p "$out"
-    cp "$ROOT"/native/target/debug/libdrive_player_engine_jni.* "$out/"
+    find "${CARGO_TARGET_DIR:-$ROOT/native/target}/debug" -maxdepth 1 -name 'libdrive_player_engine_jni.*' ! -name '*.d' \
+        -exec cp {} "$out/" \;
     cp -P "$ENGINE/.local_build/ffmpeg/$host/lib/"*-dpe.* "$out/"
 }
 
@@ -98,6 +100,24 @@ verify() {
 
 gradle() { "$ROOT/gradlew" --project-dir "$ROOT" --console=plain "$@"; }
 
+# The Kotlin half by AGP's JaCoCo, the Rust half by the compiler. Rust's own version of the LLVM tools has to read the latter:
+# the component llvm-tools of the toolchain, or what LLVM_TOOLS names. The engine's sources are left to its own coverage.
+coverage() {
+    local out="$WORK/coverage" tools="${LLVM_TOOLS:-$(rustc --print target-libdir)/../bin}"
+    [ -x "$tools/llvm-cov" ] || die "there is no llvm-cov in $tools: rustup component add llvm-tools"
+    rm -rf "$out" && mkdir -p "$out"
+    (
+        export CARGO_TARGET_DIR="$ROOT/native/target/coverage" RUSTFLAGS="-C instrument-coverage"
+        LLVM_PROFILE_FILE="$out/build/%p.profraw" build_host
+    )
+    LLVM_PROFILE_FILE="$out/%p-%m.profraw" gradle :library:testDebugUnitTest --rerun :library:createDebugUnitTestCoverageReport
+    cp "$ROOT/library/build/reports/coverage/test/debug/report.xml" "$out/kotlin.xml"
+    "$tools/llvm-profdata" merge --sparse "$out"/*.profraw --output "$out/rust.profdata"
+    set -- "$WORK"/jni/host/libdrive_player_engine_jni.* "--instr-profile=$out/rust.profdata" "$ROOT/native/src"
+    "$tools/llvm-cov" report "$@"
+    "$tools/llvm-cov" export --format=lcov "$@" > "$out/rust.info"
+}
+
 check() {
     cargo fmt --manifest-path "$ROOT/native/Cargo.toml" --package drive-player-engine-jni --check
     cargo clippy --quiet --manifest-path "$ROOT/native/Cargo.toml" -- --deny warnings
@@ -108,9 +128,10 @@ check() {
 
 case "${1:-}" in
     engine) provide_engine ;;
+    coverage) provide_engine; find_android; coverage ;;
     check) provide_engine; check ;;
     test) provide_engine; find_android; build_host; gradle :library:testDebugUnitTest ;;
     aar) provide_engine; build_android; gradle :library:publish; log "published into $WORK/repository" ;;
     device-test) provide_engine; build_android; gradle :library:connectedDebugAndroidTest ;;
-    *) sed -n '2,13s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; exit 2 ;;
+    *) sed -n '2,14s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; exit 2 ;;
 esac

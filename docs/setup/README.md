@@ -31,6 +31,7 @@ engine.dir=../drive-player-engine
 |---|---|
 | `./build.sh test` | Kotlin の API と JNI のテスト。このマシンの JVM で、本物のエンジンを動かす。音は鳴らない |
 | `./build.sh aar` | native と AAR をビルドし、`.local_build/repository` に publish する |
+| `./build.sh coverage` | `test` と同じテストが通った行を、Kotlin（JaCoCo）と Rust（`native/`）の両方で数え、`.local_build/coverage` に書く。Rust の component `llvm-tools` が要る |
 | `./build.sh check` | Rust と Kotlin の静的検査、端末用テストのコンパイル、文書のリンクの検査。`test` か `aar` の後に実行する |
 | `./build.sh device-test` | `AudioTrackOutput` のテスト。接続した端末に test 用アプリを入れ、**音を鳴らす** |
 
@@ -52,6 +53,11 @@ engine.dir=../drive-player-engine
 エンジンは `engine.properties` の版を使う。できた AAR は、ライセンス本文と FFmpeg の構成の記録とともに、実行結果の artifact
 `engine-android` から取得できる。
 
-CI に端末はないため、`device-test` は含まない。`AudioTrackOutput` を変えたときは、手元で実行する。
+カバレッジは [coverage.yml](../../.github/workflows/coverage.yml) が測り、[Codecov](https://app.codecov.io/github/keita-t/drive-player-engine-android)
+へ送る。判定は参考として表示するだけで、CI の成否には影響しない。送信には、リポジトリの secret `CODECOV_TOKEN` を使う。エンジンの
+カバレッジはエンジン側で測る。
 
-Rust と NDK の版は workflow の冒頭で固定している。上げるときは、そこを書き換える。
+CI に端末はないため、`device-test` は含まない。端末でしか動かない `AudioTrackOutput` と `AndroidOrigins` は、カバレッジでは 0 % になる。
+`AudioTrackOutput` を変えたときは、手元で実行する。
+
+Rust と NDK の版は workflow の冒頭で固定している。上げるときは、両方の workflow を書き換える。
