@@ -60,8 +60,8 @@ jobs:
         uses: actions/cache@v6
         with:
           path: |
-            .local_build/engine/.local_build/ffmpeg/*-linux-gnu
-            .local_build/engine/.local_build/ffmpeg/*-linux-android
+            .local_build/engine-build/ffmpeg/*-linux-gnu
+            .local_build/engine-build/ffmpeg/*-linux-android
           key: ffmpeg-${{ env.NDK_VERSION }}-${{ hashFiles('.local_build/engine/third-party/ffmpeg/**') }}
 
       - name: Test
@@ -78,7 +78,7 @@ jobs:
         run: |
           mkdir -p artifact
           cp -R .local_build/repository LICENSE artifact/
-          cp .local_build/engine/.local_build/ffmpeg/aarch64-linux-android/build-info.txt artifact/ffmpeg-build-info.txt
+          cp .local_build/engine-build/ffmpeg/aarch64-linux-android/build-info.txt artifact/ffmpeg-build-info.txt
 
       - uses: actions/upload-artifact@v7
         with:

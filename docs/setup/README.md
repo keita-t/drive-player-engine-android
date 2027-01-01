@@ -23,6 +23,9 @@ SDK の場所は、環境変数 `ANDROID_HOME` か、`local.properties` の `sdk
 engine.dir=../drive-player-engine
 ```
 
+ビルドの結果は、どちらの場合もこのリポジトリの中に入る（FFmpeg は `.local_build/engine-build`、Rust は `native/target`）。エンジンの checkout には
+何も書き込まない。
+
 版を上げるときは、`engine.properties` の `ENGINE_REVISION` を、公開されている commit に書き換える。
 
 ## コマンド

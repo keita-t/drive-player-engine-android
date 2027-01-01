@@ -53,7 +53,7 @@ jobs:
       - name: Restore FFmpeg
         uses: actions/cache@v6
         with:
-          path: .local_build/engine/.local_build/ffmpeg/*-linux-gnu
+          path: .local_build/engine-build/ffmpeg/*-linux-gnu
           key: ffmpeg-host-${{ hashFiles('.local_build/engine/third-party/ffmpeg/**') }}
 
       - name: Test, and write the reports

@@ -17,6 +17,9 @@ set -euo pipefail
 readonly ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly WORK="$ROOT/.local_build"
 readonly ENGINE="$WORK/engine"
+# Where the engine's recipe puts FFmpeg, and its crates look for it. Not among the engine's sources: those may be a checkout
+# that is used for other things as well.
+export DPE_BUILD_DIR="$WORK/engine-build"
 # The ABIs of the AAR, and the lowest Android version it runs on. The engine's FFmpeg recipe has the same one.
 readonly ANDROID_TARGETS=(aarch64-linux-android)
 readonly ANDROID_API=26
@@ -66,7 +69,7 @@ build_host() {
     rm -rf "$out" && mkdir -p "$out"
     find "${CARGO_TARGET_DIR:-$ROOT/native/target}/debug" -maxdepth 1 -name 'libdrive_player_engine_jni.*' ! -name '*.d' \
         -exec cp {} "$out/" \;
-    cp -P "$ENGINE/.local_build/ffmpeg/$host/lib/"*-dpe.* "$out/"
+    cp -P "$DPE_BUILD_DIR/ffmpeg/$host/lib/"*-dpe.* "$out/"
 }
 
 # The libraries for the AAR: ours, and FFmpeg's beside it, where whoever receives them can replace them.
@@ -82,7 +85,7 @@ build_android() {
         out="$WORK/jni/android/$(abi_of "$target")"
         rm -rf "$out" && mkdir -p "$out"
         cp "$ROOT/native/target/$target/release/libdrive_player_engine_jni.so" "$out/"
-        for library in "${FFMPEG_LIBRARIES[@]}"; do cp "$ENGINE/.local_build/ffmpeg/$target/lib/lib$library-dpe.so" "$out/"; done
+        for library in "${FFMPEG_LIBRARIES[@]}"; do cp "$DPE_BUILD_DIR/ffmpeg/$target/lib/lib$library-dpe.so" "$out/"; done
         verify "$tools" "$out"
     done
 }

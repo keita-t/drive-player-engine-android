@@ -19,9 +19,11 @@
 
 ## 実装した事実
 
-- **エンジン:** `engine.properties` が参照する版を `bf69672` に上げた。競合、復旧、境界条件の修正と、正確さの約束の範囲の見直しが入る
-  （[エンジンのレビュー](https://github.com/keita-t/drive-player-engine-core/blob/main/docs/IMPLEMENTATION_REVIEW.md)）。Kotlin の API の形は
-  変わらない。
+- **エンジン:** `engine.properties` が参照する版を `3b0e81f` に上げた。競合、復旧、境界条件の修正と、正確さの約束の範囲の見直しが入る
+  （[エンジンの PR #1](https://github.com/keita-t/drive-player-engine-core/pull/1)）。Kotlin の API の形は変わらない。
+- **ビルドの結果の置き場所:** FFmpeg の成果物を、エンジンの checkout の中ではなく、このリポジトリの `.local_build/engine-build` に置く。
+  `build.sh` が環境変数 `DPE_BUILD_DIR` でエンジンに伝えるので、`3b0e81f` より古いエンジンとは組み合わせられない。手元の checkout を
+  `engine.dir` で指定していても、そこには何も書き込まない（[エンジンの用意](setup/README.md#エンジンの用意)）。
 - **`Snapshot.advancing`** は、現在の曲の音が実際に聞こえている間だけ真になる。再生を求めていて、準備もできているのに偽であれば、音はこれから
   聞こえる。その時点を知らせる通知はないので、少し後に `snapshot` を取り直す。`positionAt` の説明に、この使い方を書いた。
 - **`EngineEvent.Opened`** は、開き直すともう一度届く。**`EngineEvent.Failed`** は、次の曲については分かった時点で届く。
