@@ -1,0 +1,56 @@
+# セットアップと検証
+
+## 必要なもの
+
+| もの | 用途 |
+|---|---|
+| Rust 1.96 以降と、その target `aarch64-linux-android` | native のビルド。`rustup target add aarch64-linux-android` で加える |
+| Android SDK（platform 37.1、build-tools）と NDK | AAR のビルド |
+| JDK 17 以降 | Gradle |
+| C コンパイラ、`make`、`curl` | FFmpeg のビルド。詳細は[エンジンのセットアップ](https://github.com/keita-t/drive-player-engine-core/blob/main/docs/setup/README.md) |
+
+SDK の場所は、環境変数 `ANDROID_HOME` か、`local.properties` の `sdk.dir` で指定する。NDK は SDK の中の最も新しい版を使う。別の版を使う
+場合は `ANDROID_NDK_HOME` で指定する。
+
+## エンジンの用意
+
+`build.sh` が、`engine.properties` の版のエンジンを `.local_build/engine` に用意する。
+
+エンジンと同時に開発するときは、手元の checkout を `local.properties` に書く。`.local_build/engine` がその checkout への link になり、変更が
+そのまま使われる。
+
+```properties
+engine.dir=../drive-player-engine
+```
+
+版を上げるときは、`engine.properties` の `ENGINE_REVISION` を、公開されている commit に書き換える。
+
+## コマンド
+
+| コマンド | 内容 |
+|---|---|
+| `./build.sh test` | Kotlin の API と JNI のテスト。このマシンの JVM で、本物のエンジンを動かす。音は鳴らない |
+| `./build.sh aar` | native と AAR をビルドし、`.local_build/repository` に publish する |
+| `./build.sh check` | Rust と Kotlin の静的検査、端末用テストのコンパイル、文書のリンクの検査。`test` か `aar` の後に実行する |
+| `./build.sh device-test` | `AudioTrackOutput` のテスト。接続した端末に test 用アプリを入れ、**音を鳴らす** |
+
+`aar` は、同梱するライブラリが互いに揃っていることと、16 KiB page の端末で読み込める配置であることも確かめる。
+
+## テストの範囲
+
+| テスト | 保証すること |
+|---|---|
+| `library/src/test` の `PlayerEngineTest` | 操作と通知が JNI を往復して正しく届く。アプリの例外が同じ object で戻る。不要になった入力が一度だけ取り消され、閉じられる |
+| `library/src/androidTest` の `AudioTrackOutputTest` | 実際の端末で、曲が長さどおりに始まり、続き、終わる。位置が実時間で進み、一時停止と seek が効く |
+
+再生そのものの正しさ（ギャップレス、位置、形式）は、エンジンのテストが保証する。
+
+## CI
+
+`main` への push と Pull Request ごとに、GitHub Actions（[build.yml](../../.github/workflows/build.yml)）が `test`、`aar`、`check` を実行する。
+エンジンは `engine.properties` の版を使う。できた AAR は、ライセンス本文と FFmpeg の構成の記録とともに、実行結果の artifact
+`engine-android` から取得できる。
+
+CI に端末はないため、`device-test` は含まない。`AudioTrackOutput` を変えたときは、手元で実行する。
+
+Rust と NDK の版は workflow の冒頭で固定している。上げるときは、そこを書き換える。

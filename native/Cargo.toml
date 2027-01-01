@@ -1,0 +1,36 @@
+# The native half of the Kotlin API. Not part of the engine's workspace: the engine does not know of Android.
+[workspace]
+
+[package]
+name = "drive-player-engine-jni"
+description = "The native half of drive-player-engine's Kotlin API"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.96"
+publish = false
+license = "LGPL-2.1-or-later"
+repository = "https://github.com/keita-t/drive-player-engine-android"
+
+[lib]
+name = "drive_player_engine_jni"
+crate-type = ["cdylib"]
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "warn"
+
+# build.sh puts the engine there, in the revision engine.properties names.
+[dependencies]
+drive-player-engine = { path = "../.local_build/engine/crates/engine" }
+drive-player-engine-ffmpeg = { path = "../.local_build/engine/crates/ffmpeg" }
+jni = "0.22"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "debuginfo"
+
+[profile.dev]
+opt-level = 1

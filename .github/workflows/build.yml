@@ -1,0 +1,87 @@
+name: Build
+
+# Builds the AAR with the engine that engine.properties names, and runs every test that needs no device.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push to a pull request replaces the run of the one before. Every commit of the main branch gets a result.
+concurrency:
+  group: build-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  # A fixed version, since a newer clippy finds new things: they are to come with a change, and not overnight.
+  RUST_VERSION: 1.101.0
+  NDK_VERSION: 29.0.14206865
+
+jobs:
+  build:
+    name: AAR
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install packages
+        run: sudo apt-get update -q && sudo apt-get install -qy --no-install-recommends nasm
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal \
+            --component rustfmt --component clippy --target aarch64-linux-android
+          rustup default "$RUST_VERSION"
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Install the Android platform and NDK
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.1" "ndk;$NDK_VERSION" > /dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+
+      - name: Fetch the engine
+        run: ./build.sh engine
+
+      # The engine's recipe itself sees whether what was restored is what it makes.
+      - name: Restore FFmpeg
+        uses: actions/cache@v6
+        with:
+          path: |
+            .local_build/engine/.local_build/ffmpeg/*-linux-gnu
+            .local_build/engine/.local_build/ffmpeg/*-linux-android
+          key: ffmpeg-${{ env.NDK_VERSION }}-${{ hashFiles('.local_build/engine/third-party/ffmpeg/**') }}
+
+      - name: Test
+        run: ./build.sh test
+
+      - name: Build the AAR
+        run: ./build.sh aar
+
+      - name: Check
+        run: ./build.sh check
+
+      # With what the LGPL asks to go along with the libraries: its text, and where FFmpeg's source is from.
+      - name: Gather the AAR and its licenses
+        run: |
+          mkdir -p artifact
+          cp -R .local_build/repository LICENSE artifact/
+          cp .local_build/engine/.local_build/ffmpeg/aarch64-linux-android/build-info.txt artifact/ffmpeg-build-info.txt
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: engine-android
+          path: artifact
+          if-no-files-found: error

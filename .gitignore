@@ -1,0 +1,7 @@
+/.local_build/
+/.gradle/
+/.kotlin/
+/library/build/
+/build/
+/native/target/
+/local.properties
